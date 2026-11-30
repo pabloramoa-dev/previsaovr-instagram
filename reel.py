@@ -28,7 +28,7 @@ import requests
 # Geracao do video com ffmpeg
 # ------------------------------------------------------------------
 LARGURA, ALTURA = 1080, 1920   # 9:16
-DURACAO_S = 6                  # duracao do Reel em segundos
+DURACAO_S = 15                  # duracao do Reel em segundos
 FPS = 30
 
 
@@ -40,7 +40,7 @@ def ffmpeg_ok():
 def gerar_reel(png_path, mp4_path, duracao=DURACAO_S):
     """
     Gera um MP4 vertical a partir de um PNG (o card de alerta).
-    Efeito: leve zoom-in (Ken Burns) + fade in/out. Inclui uma faixa
+    Efeito: leve zoom-in (Ken Burns), sem ocultar o alerta no início. Inclui uma faixa
     de audio silenciosa, pois o Instagram exige stream de audio nos Reels.
     """
     if not ffmpeg_ok():
@@ -50,9 +50,9 @@ def gerar_reel(png_path, mp4_path, duracao=DURACAO_S):
     # zoompan faz o zoom lento; escala/pad garantem exatamente 1080x1920.
     vf = (
         f"scale={LARGURA}:-2,"
-        f"zoompan=z='min(zoom+0.0008,1.12)':d={total_frames}:"
+        f"zoompan=z='min(zoom+0.00012,1.035)':d={total_frames}:"
         f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={LARGURA}x{ALTURA}:fps={FPS},"
-        f"fade=t=in:st=0:d=0.6,fade=t=out:st={duracao-0.6}:d=0.6,"
+        
         f"format=yuv420p"
     )
     cmd = [
