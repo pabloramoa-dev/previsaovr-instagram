@@ -124,7 +124,7 @@ def buscar_previsao(lat, lon):
         f"?latitude={lat}&longitude={lon}"
         "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m"
         "&hourly=precipitation,wind_gusts_10m,apparent_temperature"
-        "&forecast_days=1&timezone=America%2FSao_Paulo"
+        "&forecast_days=2&timezone=America%2FSao_Paulo"
     )
     r = requests.get(url, timeout=30)
     r.raise_for_status()
@@ -147,11 +147,28 @@ def avaliar(cidade, dados):
     """Avalia as regras e devolve o evento mais grave da cidade (ou None).
     Evento: dict com tipo, nivel, valor, titulo, descricao."""
     horas = dados.get("hourly", {})
-    prox_chuva = max((horas.get("precipitation") or [0])[:3] or [0])
-    prox_rajada = max((horas.get("wind_gusts_10m") or [0])[:3] or [0])
-    temps_ap = (horas.get("apparent_temperature") or [])[:6]
-    calor = max(temps_ap) if temps_ap else dados["current"].get("apparent_temperature", 0)
-    frio = min(temps_ap) if temps_ap else dados["current"].get("apparent_temperature", 99)
+    # A série começa à meia-noite; usar apenas horas futuras, não as primeiras do dia.
+    from math import isfinite
+    from zoneinfo import ZoneInfo
+    agora = datetime.datetime.now(ZoneInfo("America/Sao_Paulo")).replace(tzinfo=None, minute=0, second=0, microsecond=0)
+    indices = []
+    for i, hora in enumerate(horas.get("time") or []):
+        try:
+            t = datetime.datetime.fromisoformat(hora)
+        except (ValueError, TypeError):
+            continue
+        if agora <= t < agora + datetime.timedelta(hours=6):
+            indices.append((i,t))
+    def valores(campo, limite):
+        serie = horas.get(campo) or []
+        return [serie[i] for i,t in indices if t < agora+datetime.timedelta(hours=limite)
+                and i < len(serie) and isinstance(serie[i], (int,float)) and not isinstance(serie[i], bool)
+                and isfinite(serie[i])]
+    chuva, rajadas, temps_ap = valores("precipitation",3), valores("wind_gusts_10m",3), valores("apparent_temperature",6)
+    if not (chuva and rajadas and temps_ap):
+        return None
+    prox_chuva, prox_rajada = max(chuva), max(rajadas)
+    calor, frio = max(temps_ap), min(temps_ap)
 
     candidatos = []
     n = _nivel_por_limiar(prox_chuva, CHUVA_MM, True)
@@ -159,7 +176,7 @@ def avaliar(cidade, dados):
         candidatos.append({
             "tipo": "chuva", "nivel": n, "valor": round(prox_chuva, 1),
             "titulo": "CHUVA FORTE A CAMINHO",
-            "descricao": f"Ate {round(prox_chuva)} mm de chuva nas proximas horas em {cidade['nome'].split(' -')[0]}.",
+            "descricao": f"Até {round(prox_chuva)} milímetros de chuva em uma hora, previstos nas próximas três horas em {cidade['nome'].split(' -')[0]}.",
         })
     n = _nivel_por_limiar(prox_rajada, VENTO_KMH, True)
     if n:
@@ -412,7 +429,8 @@ def publicar_fila():
                 try:
                     png_path = item["arquivo"]
                     mp4_path = os.path.splitext(png_path)[0] + ".mp4"
-                    gerar_reel(png_path, mp4_path)
+                    from estudio.vr_reel import renderizar
+                    renderizar(png_path, mp4_path, item["evento"], personagem="bia")
                     import subprocess as _sp
                     _sp.run(["git", "add", mp4_path], check=False)
                     _sp.run(["git", "commit", "-m", f"reel: {os.path.basename(mp4_path)}"], check=False)
