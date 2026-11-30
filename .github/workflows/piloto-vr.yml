@@ -1,0 +1,37 @@
+name: Piloto VR narrado (sem publicar)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'estudio/vr_reel.py'
+      - 'estudio/voz_kokoro.py'
+      - '.github/workflows/piloto-vr.yml'
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependências locais
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng ffmpeg libcairo2 fonts-dejavu-core
+          pip install requests pillow numpy kokoro-onnx soundfile cairosvg
+      - name: Compilar e produzir piloto explicitamente fictício
+        run: |
+          python -m compileall -q estudio alerta.py
+          python -m estudio.vr_reel --demo --personagem bia --out output/VR_PILOTO.mp4
+          ffprobe -v error -show_streams -show_format output/VR_PILOTO.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VR-piloto-sem-publicacao
+          path: |
+            output/VR_PILOTO.mp4
+            output/VR_PILOTO_CAPA.jpg
+            output/VR_PILOTO.json
+          retention-days: 7
