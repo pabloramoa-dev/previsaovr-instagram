@@ -25,7 +25,10 @@ jobs:
           python-version: "3.12"
 
       - name: Instalar dependencias
-        run: pip install requests pillow
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng ffmpeg libcairo2 fonts-dejavu-core
+          pip install requests pillow numpy kokoro-onnx soundfile cairosvg
 
       - name: Detectar e gerar cards
         run: python alerta.py --apenas-gerar
