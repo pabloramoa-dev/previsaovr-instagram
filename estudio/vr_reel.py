@@ -148,43 +148,54 @@ def renderizar(card, mp4, evento, personagem="bia"):
         raise ValueError("Fenômeno não identificado")
     cidade = str(evento["cidade_nome"]).split(" - ")[0]
     desc = str(evento["descricao"])
-    fala = cidade + ": " + desc
-    fala = re.sub(r"(?<=\d)\s*km/h\b", " quilômetros por hora", fala)
-    fala = re.sub(r"(?<=\d)\s*mm\b", " milímetros", fala)
+    principal = cidade + ": " + desc
+    principal = re.sub(r"(?<=\d)\s*km/h\b", " quilômetros por hora", principal)
+    principal = re.sub(r"(?<=\d)\s*mm\b", " milímetros", principal)
     dica = {"chuva": "Não atravesse áreas alagadas.", "vento": "Evite áreas expostas e árvores.",
             "calor": "Hidrate-se.", "frio": "Proteja-se do frio."}[tipo]
-    if dica.casefold() not in fala.casefold():
-        fala += " " + dica
-    fala += " Acompanhe a Defesa Civil."
-    roteiro = work/"roteiro.txt"
-    roteiro.write_text(fala, encoding="utf-8")
-    voz, speed = VOZES[personagem]
-    wav = work/"voz.wav"
-    subprocess.run([sys.executable, str(Path(__file__).with_name("voz_kokoro.py")), str(roteiro),
-                    "--voz", voz, "--speed", speed, "--gap", "0.15", "--out", str(wav)], check=True)
-    with wave.open(str(wav)) as w:
-        sr = w.getframerate()
-        samples = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float)
-    dur = max(15, len(samples)/sr + 0.7)
-    base = Image.open(card).convert("RGBA").resize((1080,1920))
-    icon_svg = icone_tempo(tipo, 160).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1)
-    icon = Image.open(__import__("io").BytesIO(cairosvg.svg2png(bytestring=icon_svg.encode()))).convert("RGBA")
-    # Ícone no espaço superior; informações de segurança do card permanecem.
-    base.alpha_composite(icon, (460, 325))
-    def quadro(aberto):
-        img = base.copy()
-        svg = apresentador_svg(personagem)
-        if not aberto:
-            svg = svg.replace('id="ap-boca-abre"', 'id="ap-boca-abre" opacity="0"')
-        fig = Image.open(__import__("io").BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=210,output_height=283))).convert("RGBA")
-        img.alpha_composite(fig,(435,1330))
-        dr = ImageDraw.Draw(img)
-        fonte = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 28)
-        dr.text((540, 1612), personagem.capitalize(), font=fonte, fill="white", anchor="mm")
+    outro="bira" if personagem=="bia" else "bia"
+    segunda=dica+" Acompanhe a Defesa Civil. Confira os detalhes na descrição."
+    falas=[(personagem,principal),(outro,segunda)]
+    fala=" ".join(t for _,t in falas)
+    (work/"roteiro.txt").write_text(fala,encoding="utf-8")
+    faixas=[]
+    sr=None
+    for indice,(quem,texto) in enumerate(falas):
+        roteiro=work/f"fala_{indice}.txt"; roteiro.write_text(texto,encoding="utf-8")
+        voz,speed=VOZES[quem]; arquivo=work/f"voz_{indice}.wav"
+        subprocess.run([sys.executable,str(Path(__file__).with_name("voz_kokoro.py")),str(roteiro),
+                        "--voz",voz,"--speed",speed,"--gap","0.15","--out",str(arquivo)],check=True)
+        with wave.open(str(arquivo)) as w:
+            if sr is None: sr=w.getframerate()
+            if w.getframerate()!=sr or w.getnchannels()!=1 or w.getsampwidth()!=2:
+                raise ValueError("Formatos de voz incompatíveis")
+            faixas.append(np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).copy())
+    pausa=np.zeros(int(sr*.25),dtype=np.int16)
+    troca=(len(faixas[0])+len(pausa))/sr
+    samples=np.concatenate([faixas[0],pausa,faixas[1]])
+    wav=work/"voz.wav"
+    with wave.open(str(wav),"wb") as w:
+        w.setnchannels(1);w.setsampwidth(2);w.setframerate(sr);w.writeframes(samples.tobytes())
+    samples=samples.astype(float)
+    dur=max(15,len(samples)/sr+0.7)
+    base=Image.open(card).convert("RGBA").resize((1080,1920))
+    icon_svg=icone_tempo(tipo,140).replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" ',1)
+    icon=Image.open(__import__("io").BytesIO(cairosvg.svg2png(bytestring=icon_svg.encode()))).convert("RGBA")
+    base.alpha_composite(icon,(470,1190))
+    def quadro(ativo,aberto):
+        img=base.copy()
+        for quem,x in (("bia",220),("bira",650)):
+            svg=apresentador_svg(quem)
+            if not aberto or quem!=ativo:
+                svg=svg.replace('id="ap-boca-abre"','id="ap-boca-abre" opacity="0"')
+            fig=Image.open(__import__("io").BytesIO(cairosvg.svg2png(bytestring=svg.encode(),output_width=210,output_height=283))).convert("RGBA")
+            img.alpha_composite(fig,(x,1330))
+            ImageDraw.Draw(img).text((x+105,1612),quem.capitalize(),font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",28),fill="white",anchor="mm")
         return img.convert("RGB")
-    fechado, aberto = quadro(False), quadro(True)
+    fechado=quadro(personagem,False)
     fechado.save(work/"fechado.png")
-    aberto.save(work/"aberto.png")
+    for quem in ("bia","bira"):
+        quadro(quem,True).save(work/f"{quem}_aberto.png")
     # Alterna a boca com a energia do áudio real em blocos de 1/12s.
     # A voz inteira é preservada, inclusive orientações de segurança.
     passos = int(dur*12)
@@ -194,7 +205,8 @@ def renderizar(card, mp4, evento, personagem="bia"):
     seq = work/"frames.txt"
     linhas = []
     for i in range(passos):
-        imagem = "aberto.png" if i < len(rms) and rms[i] >= limiar else "fechado.png"
+        ativo=personagem if i/12<troca else outro
+        imagem = f"{ativo}_aberto.png" if i < len(rms) and rms[i] >= limiar else "fechado.png"
         linhas += [f"file '{imagem}'", "duration 0.083333333"]
     linhas.append("file 'fechado.png'")
     seq.write_text("\n".join(linhas)+"\n",encoding="utf-8")
@@ -203,7 +215,7 @@ def renderizar(card, mp4, evento, personagem="bia"):
                     "-af","apad","-t",f"{dur:.3f}","-c:v","libx264","-preset","veryfast",
                     "-c:a","aac","-b:a","128k","-movflags","+faststart",str(mp4)],check=True)
     fechado.save(mp4.with_name(mp4.stem+"_CAPA.jpg"),quality=92)
-    mp4.with_suffix(".json").write_text(json.dumps({"gancho": fala,"tema": tipo,"personagem": personagem,
+    mp4.with_suffix(".json").write_text(json.dumps({"gancho": fala,"tema": tipo,"personagem": personagem,"personagens":["bia","bira"],
         "duracao_s":round(dur,2),"publication":False},ensure_ascii=False,indent=2),encoding="utf-8")
     return mp4
 

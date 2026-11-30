@@ -258,36 +258,31 @@ EMOJI_TIPO = {
 
 
 def card_alerta(cidade, evento, caminho):
-    """Gera o card do alerta com a cor do nivel de severidade."""
+    """Painel superior para a previsão de risco por modelos, não um CAP oficial."""
     rotulo, cor, emoji = NIVEIS[evento["nivel"]]
-    c1 = tuple(max(0, c - 30) for c in cor)
-    c2 = tuple(min(255, c + 25) for c in cor)
-    img = Image.new("RGBA", (W, H))
-    gradiente(img, c1, c2)
-    dr = ImageDraw.Draw(img)
-    agora = datetime.datetime.now()
-    # faixa superior
-    centro(dr, rotulo, 150, fonte(58))
-    centro(dr, cidade["nome"].upper(), 250, fonte(64))
-    # faixa central com o tipo do evento (sem emoji: DejaVu nao tem glifo colorido)
-    rotulo_tipo = {"chuva": "CHUVA", "vento": "VENTO", "calor": "CALOR", "frio": "FRIO"}.get(evento["tipo"], "ALERTA")
-    caixa(img, [120, 430, W - 120, 700], 40, 35)
-    dr = ImageDraw.Draw(img)
-    centro(dr, rotulo_tipo, 500, fonte(150))
-    # titulo do evento
-    centro(dr, evento["titulo"], 760, fonte(70))
-    # descricao quebrada em linhas dentro de uma caixa
-    caixa(img, [90, 900, W - 90, 1320], 36, 40)
-    dr = ImageDraw.Draw(img)
-    linhas = quebrar(dr, evento["descricao"], fonte(46, False), W - 220)
-    y = 960
-    for ln in linhas[:5]:
-        centro(dr, ln, y, fonte(46, False), (255, 255, 255))
-        y += 64
-    # rodape
-    centro(dr, f"Atualizado as {agora.strftime('%H:%M')} \u2022 fonte: Open-Meteo", 1640, fonte(34), (250, 245, 240))
-    centro(dr, "Siga @previsaovr e ative as notificacoes!", 1780, fonte(38), (255, 255, 255))
-    img.convert("RGB").save(caminho, "PNG")
+    img=Image.new("RGBA",(W,H))
+    gradiente(img,(17,36,52),tuple(max(0,c-25) for c in cor))
+    dr=ImageDraw.Draw(img)
+    dr.rounded_rectangle((40,110,W-40,204),radius=20,fill=cor)
+    centro(dr,"ALERTA • PREVISÃO VR",133,fonte(45))
+    dr.rounded_rectangle((55,270,W-55,1050),radius=28,fill=(248,250,252),outline=(18,46,67),width=6)
+    dr.rounded_rectangle((85,300,W-85,380),radius=12,fill=cor)
+    centro(dr,"PREVISÃO • OPEN-METEO",321,fonte(37))
+    titulo=evento["titulo"]
+    y=405
+    for linha in quebrar(dr,titulo,fonte(58),W-200):
+        centro(dr,linha,y,fonte(58),(18,46,67)); y+=69
+    nome=cidade["nome"].split(" -")[0]
+    for chave,valor in (("ONDE",nome),("NÍVEL",rotulo),("DETALHE",evento["descricao"])):
+        dr.line((90,y+10,W-90,y+10),fill=(198,210,219),width=3);y+=24
+        dr.text((95,y),chave,font=fonte(30),fill=(0,108,114))
+        for linha in quebrar(dr,str(valor),fonte(37,False),W-320):
+            dr.text((320,y),linha,font=fonte(37,False),fill=(18,46,67));y+=48
+        y+=8
+    centro(dr,"RISCO PREVISTO, NÃO OCORRÊNCIA CONFIRMADA",1130,fonte(29))
+    centro(dr,"DEFESA CIVIL 199 • BOMBEIROS 193",1670,fonte(34))
+    centro(dr,"@previsaovr",1780,fonte(38))
+    img.convert("RGB").save(caminho,"PNG")
 
 
 # ------------------------------------------------------------------
@@ -340,7 +335,7 @@ def montar_legenda(cidade, evento):
     return (
         f"{emoji} {rotulo}: {evento['titulo'].title()} em {nome}!\n\n"
         f"{evento['descricao']}\n\n"
-        "Compartilhe com quem mora na região afetada.\n\n"
+        "Fonte: previsão Open-Meteo (não é um aviso oficial).\nDefesa Civil: 199 | Bombeiros: 193.\nCompartilhe com quem mora na região afetada.\n\n"
         f"#alerta #{cidade['hashtag']} #sulfluminense #tempovr #previsaodotempo #{evento['tipo']} #rj"
     )
 
