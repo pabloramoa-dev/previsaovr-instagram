@@ -95,6 +95,7 @@ def publicar_reel(video_url, legenda, compartilhar_feed=True):
         "video_url": video_url,
         "caption": legenda,
         "share_to_feed": "true" if compartilhar_feed else "false",
+        "is_ai_generated": "true",
         "access_token": token,
     }
     r = requests.post(f"{base}/media", data=dados, timeout=120)

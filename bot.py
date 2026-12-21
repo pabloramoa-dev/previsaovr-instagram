@@ -399,7 +399,7 @@ def publicar_instagram(url_imagem, legenda):
     base = f"https://graph.instagram.com/v21.0/{ig_user}"
     _aguardar_imagem(url_imagem)
     _criar_e_publicar(base, token, {
-        "image_url": url_imagem, "caption": legenda
+        "image_url": url_imagem, "caption": legenda, "is_ai_generated": "true"
     }, "feed")
 
 
@@ -430,7 +430,7 @@ def publicar_carrossel(urls_imagens, legenda):
         r.raise_for_status()
         filhos.append(r.json()["id"])
     r = requests.post(f"{base}/media", data={
-        "media_type": "CAROUSEL",
+        "media_type": "CAROUSEL", "is_ai_generated": "true",
         "children": ",".join(filhos),
         "caption": legenda,
         "access_token": token

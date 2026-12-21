@@ -324,7 +324,7 @@ def publicar(url_imagem, legenda):
     token = os.environ["IG_ACCESS_TOKEN"]
     base = f"https://graph.instagram.com/v21.0/{ig_user}"
     _aguardar_imagem(url_imagem)
-    _criar_e_publicar(base, token, {"image_url": url_imagem, "caption": legenda}, "feed")
+    _criar_e_publicar(base, token, {"image_url": url_imagem, "caption": legenda, "is_ai_generated": "true"}, "feed")
     _criar_e_publicar(base, token, {"image_url": url_imagem, "media_type": "STORIES"}, "story")
 
 
