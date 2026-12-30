@@ -263,7 +263,7 @@ def montar_panorama(d):
     def plural(n):
         return "dia" if n == 1 else "dias"
     if dias_chuva >= 1:
-        frase = f"Prepare o guarda-chuva: {dias_chuva} {plural(dias_chuva)} de chuva pela frente"
+        frase = f"{dias_chuva} {plural(dias_chuva)} de chuva pela frente"
     elif dias_frio >= 1:
         frase = f"Ainda teremos mais {dias_frio} {plural(dias_frio)} de frio pela frente"
     elif dias_calor >= 1:
@@ -652,22 +652,18 @@ def main():
         if modo == "amanha":
             cond, maxi, mini, chuva = card_amanha(cidade, d, arquivo)
             amanha = hoje + datetime.timedelta(days=1)
-            dica = "J\u00e1 deixe o guarda-chuva separado! \u2614" if chuva >= 60 else "Pode planejar o dia tranquilo! \U0001f60e"
             legenda = (f"\U0001f319 Boa noite, {nome_curto}!\n\n"
                        f"Amanh\u00e3 ({DIAS_LONGO[amanha.weekday()]}, {amanha.day}/{amanha.month}):\n"
                        f"{cond} \u2022 M\u00e1x {maxi}\u00b0 / M\u00edn {mini}\u00b0 \u2022 {chuva}% de chance de chuva\n\n"
-                       f"{dica}\n\n"
                        f"Amanh\u00e3 \u00e0s 8h tem atualiza\u00e7\u00e3o por aqui \U0001f4f2\n\n"
                        f"#previsaodotempo #{slug} #sulfluminense #tempovr #clima #boanoite")
         elif modo == "angra":
             d_angra = buscar_previsao(ANGRA["lat"], ANGRA["lon"])
             arquivo = f"imagens/{ANGRA['hashtag']}-angra-{hoje.isoformat()}.png"
             cond, maxi, mini, chuva = card_angra(d_angra, arquivo)
-            dica = "Leve a capa de chuva! \u2614" if chuva >= 60 else "Bora pra praia! \U0001f30a"
             legenda = ("VAI PRA ANGRA AMANH\u00c3? \U0001f3dd\ufe0f\n\n"
                        "Confere a previs\u00e3o de s\u00e1bado em Angra dos Reis antes de pegar a estrada!\n\n"
                        f"{cond} \u2022 M\u00e1x {maxi}\u00b0 / M\u00edn {mini}\u00b0 \u2022 {chuva}% de chance de chuva\n"
-                       f"{dica}\n\n"
                        "Marca a galera da viagem \U0001f447\n\n"
                        "#angradosreis #litoral #fimdesemana #previsaodotempo #sulfluminense #tempovr #rj")
             print(f"Card Angra gerado: {arquivo}")
@@ -687,11 +683,9 @@ def main():
                        + f"\n\n#previsaodotempo #{slug} #sulfluminense #tempovr #clima #tempo")
         else:
             cond, maxi, mini, chuva = card_diario(cidade, d, arquivo)
-            dica = "Leve o guarda-chuva! \u2614" if chuva >= 60 else "Aproveite o dia! \U0001f60e"
             legenda = (f"\u2600\ufe0f Bom dia, {nome_curto}!\n\n"
                        f"Previs\u00e3o de hoje ({hoje.day}/{hoje.month}):\n"
                        f"{cond} \u2022 M\u00e1x {maxi}\u00b0 / M\u00edn {mini}\u00b0 \u2022 {chuva}% de chance de chuva\n\n"
-                       f"Vai sair de casa? {dica}\n\n"
                        f"Siga @previsaovr para receber todos os dias \U0001f4f2\n\n"
                        f"#previsaodotempo #{slug} #sulfluminense #tempovr #clima #bomdia")
         if modo in ("diario", "amanha"):
